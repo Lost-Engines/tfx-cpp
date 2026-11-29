@@ -35,6 +35,7 @@
 #include "cockpit/external_display.h"
 #include "cockpit/frame.h"
 #include "cockpit/hud.h"
+#include "cockpit/hud_glass.h"
 #include "cockpit/initialisation.h"
 #include "cockpit/radio_ticker.h"
 #include "cockpit/scene_display.h"
@@ -85,6 +86,7 @@
 #include "simulation/timing.h"
 #include "weapons/cannon.h"
 #include "weapons/cannon_prediction.h"
+#include "weapons/cannon_sight.h"
 #include "weapons/impact_prediction.h"
 #include "weapons/runtime.h"
 #include "world/assets.h"
@@ -1989,6 +1991,13 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     aiming_frame->check_fuel(player.fuel);
     auto const fault{player_damage.condition(tfx::flight::aircraft_system::hud)};
     if(fault == tfx::flight::system_condition::failed || (fault == tfx::flight::system_condition::intermittent && (random_frame->next() & 1))) return;
+    // Native 0x8014d uses the selected contact before the HUD radar scan.
+    std::optional<tfx::weapons::cannon_sight_solution> cannon_solution;
+    if(armament.selected == tfx::weapons::cannon_pylon && radar.selected && air_simulation.aircraft()[*radar.selected]) {
+      auto const &target{air_simulation.aircraft()[*radar.selected]->flight.pose};
+      cannon_solution = tfx::weapons::solve_cannon_sight(player.integer_position, body_basis().forward,
+        target.position, target.angles, player.fixed_speed, movement_height_bounds);
+    }
     // Original 0x8015b scans after the seeker update (0x7213f), only while
     // drawing a working forward HUD. Newly found contacts are acquired next frame.
     if(!paused) {
@@ -2095,6 +2104,17 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       .position_q16{vec3<int32_t>{pose.position_q16}},
       .origin{static_cast<int16_t>(view.projection_origin.x), static_cast<int16_t>(view.projection_origin.y)},
     };
+    if(cannon_solution) {
+      vec3<int32_t> const origin{vec3<uint32_t>{player.integer_position} * static_cast<uint32_t>(tfx::actors::position_unit)};
+      auto const anchor{tfx::math::place_anchor(origin, player.angles, tables.sight_mount(player.aircraft, armament.selected))};
+      auto const endpoint{projectiles.predict_cannon_at_time(anchor, player.angles, player.fixed_speed, cannon_solution->time, movement_height_bounds)};
+      vec3<int32_t> const aim{
+        (endpoint.x >> 8) + cannon_solution->correction.x,
+        (endpoint.y >> 8) + cannon_solution->correction.y,
+        (endpoint.z >> 8) + cannon_solution->correction.z,
+      };
+      if(auto const centre{projection.integer(aim)}) state.cannon_sight.emplace(tfx::cockpit::cannon_sight_cue{vec2<int16_t>{*centre}, cannon_solution->range});
+    }
     if(!mission_setup.targets.empty()) {
       auto const &target{mission_setup.targets[ground_target_page].position};
       auto const point{projection.integer({target.x, 0, target.z})};
@@ -2364,6 +2384,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       renderer.text(40, 160, "ENTER OR ESCAPE TO CLOSE", 15);
     } else if(!inspect) {
       auto const callback{tables.instruments().viewports[view_index()].callback_file};
+      if(!designator_view && callback == 0x806dc) tfx::cockpit::draw_hud_glass(renderer.output, cockpit_position.value());
       if(!designator_view && (callback == 0x806dc || callback == 0x80718 || callback == 0x80758)) draw_aiming(view, callback != 0x80758);
       bool const hide_external_information{!designator_view && callback == 0x80794 && !options.flight_information};
       // Several loss/ejection viewports have no display callback at all.
