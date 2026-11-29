@@ -6238,6 +6238,9 @@ the target-motion plane and four-tick temporary cannon trajectory (`0xa2764`),
 and selects one of five original range masks. It draws before the other HUD
 elements, including in NAV and ground-gun layouts when the cannon sentinel is
 selected. Missing contacts, distant solutions and failed projections suppress it.
+The live HUD also now passes the retained carrier-cable engagement state to
+the existing arrester-cable message painter (`0x7eb7c`, DATA `0x8d14`).
+Its renderer was already covered, but the flight host left this input false.
 
 The earlier HUD comparisons wrongly classified `0xa7130` as a selection
 controller and skipped its drawing. Both whole-routine stubs have been removed.

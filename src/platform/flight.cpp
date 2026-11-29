@@ -2056,6 +2056,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         // Native 7EB7C reads retained deployment, independently of the switch.
         .air_brake{physical_player.manual.air_brake_fraction != 0},
         .brake_chute{player.brake_chute},
+        .arrester_cable{player.arrested},
         .offset{vec2<int16_t>{offset}},
       },
     };
