@@ -80,6 +80,9 @@ auto main(int const argc, char const *const argv[])->int try {
     ("help,h", "Show command-line help")
     ("data-dir", boost::program_options::value<std::string>()->value_name("DIRECTORY"), "Original TFX 2.05 installation (DID.DAT and TFX.DAT)")
     ("mission", boost::program_options::value<std::string>()->value_name("N"), "Enter a mission directly instead of the original front end")
+    ("career-rules", "Use campaign firing permissions and finite stores with --mission")
+    ("environment", boost::program_options::value<std::string>()->value_name("NAME"), "Override mission lighting and weather (e.g. somal_n)")
+    ("presentation", boost::program_options::value<std::string>()->value_name("NAME[:FUNCTION]"), "Play a cinematic by name (e.g. cdintro)")
     ("skip-intro", "Start at pilot enrolment without the opening sequence")
     ("language", boost::program_options::value<std::string>()->value_name("NAME"), "english, french, german, italian or spanish")
     ("flight-model", boost::program_options::value<std::string>()->value_name("NAME"), "arcade, simple, military-spec or realistic; overrides TFX.CFG")
@@ -97,13 +100,10 @@ auto main(int const argc, char const *const argv[])->int try {
 #ifndef NDEBUG
   boost::program_options::options_description developer_options{"Developer options", 110};
   developer_options.add_options()
-    ("career-rules", "Use career permissions/stores with a direct --mission launch")
     ("menu", boost::program_options::value<std::string>()->value_name("NAME"), "Run an original options menu")
-    ("presentation", boost::program_options::value<std::string>()->value_name("NAME[:FUNCTION]"), "Play an original presentation graph")
     ("inspect", "Free scene camera: WASD, R/F, arrows/right-drag, Shift")
     ("flight-steps", boost::program_options::value<std::string>()->value_name("N"), "Advance N four-tick physics steps without intermediate drawing")
     ("flight-frames", boost::program_options::value<std::string>()->value_name("N"), "Advance N complete four-tick flight frames before capture")
-    ("environment", boost::program_options::value<std::string>()->value_name("NAME"), "Override mission lighting/weather")
     ("grid", boost::program_options::value<std::string>()->value_name("NAME"), "Inspect an alternate stored terrain grid")
     ("cell", boost::program_options::value<std::string>()->value_name("X,Z"), "Inspect a particular terrain cell")
     ("scene-radius", boost::program_options::value<std::string>()->value_name("N"), "Inspection neighbourhood in tiles (default 6)")
@@ -214,6 +214,15 @@ auto main(int const argc, char const *const argv[])->int try {
       direct_mission = true;
       auto const selected{value()};
       mission_name = "miss" + std::to_string(number(selected));
+    } else if(key == "career-rules") {
+      career_rules = true;
+    } else if(key == "environment") {
+      override_environment = value();
+    } else if(key == "presentation") {
+      auto const &selection{value()};
+      auto const colon{selection.find(':')};
+      presentation = selection.substr(0, colon);
+      if(colon != std::string::npos) presentation_function = selection.substr(colon + 1);
     } else if(key == "joystick") {
       joystick = number(value());
       if(*joystick > GLFW_JOYSTICK_LAST) throw std::runtime_error{"joystick index must be between 0 and 15"};
@@ -248,23 +257,14 @@ auto main(int const argc, char const *const argv[])->int try {
       if(scale > 16) throw std::runtime_error{"window scale must be between 0 (automatic) and 16"};
     }
 #ifndef NDEBUG
-    else if(key == "career-rules") {
-      career_rules = true;
-    } else if(key == "menu") {
+    else if(key == "menu") {
       presentation = "menu:" + value();
-    } else if(key == "presentation") {
-      auto const &selection{value()};
-      auto const colon{selection.find(':')};
-      presentation = selection.substr(0, colon);
-      if(colon != std::string::npos) presentation_function = selection.substr(colon + 1);
     } else if(key == "inspect") {
       inspect = true;
     } else if(key == "flight-steps") {
       flight_steps = number(value());
     } else if(key == "flight-frames") {
       flight_frames = number(value());
-    } else if(key == "environment") {
-      override_environment = value();
     } else if(key == "grid") {
       override_grid = value();
     } else if(key == "cell") {
