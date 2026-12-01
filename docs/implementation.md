@@ -6251,13 +6251,14 @@ controller and skipped its drawing. Both whole-routine stubs have been removed.
 temporary trajectories and 768 complete forward-HUD pixel/coverage frames.
 The geometry fixture also runs without game assets under CTest.
 
-The neighbouring fixed-cockpit glass pass (`0x825b4`) was also absent. It now
-filters the world palette with `(index & 15) | 128` inside the original glass
-outline before drawing the HUD, independently of HUD system damage.
-`tools/check_hud_glass.py` compares all pixels and coverage over 70 translated
-and clipped glass positions, with all 256 input palette indices; its native
-fixture is retained for CTest. The short chamfers keep the original integer
-edge stepping.
+In retail 2.05 the F1 callback checks DATA `0x6c36` at `0x806df` before
+calling the glass filter at `0x825b4`. The byte starts at zero. We found the
+same guard and initial value in seven DOS builds, with a single direct read
+in each. A player identified the effect as the FLIR HUD. It remaps the scene
+inside the glass to palette entries 128–143 before drawing the instruments.
+Shift+N uses a separate switch for full-scene night vision in eligible environments.
+The 70 original glass comparisons exercise the filter directly, including its
+chamfered edges and all 256 input colours.
 
 The audit also traced the other upper-HUD dispatch calls and the declared
 instrument, scene-camera and designator boundaries. Radar scanning, heading and

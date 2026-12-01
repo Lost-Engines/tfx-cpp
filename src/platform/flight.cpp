@@ -2385,7 +2385,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       renderer.text(40, 160, "ENTER OR ESCAPE TO CLOSE", 15);
     } else if(!inspect) {
       auto const callback{tables.instruments().viewports[view_index()].callback_file};
-      if(!designator_view && callback == 0x806dc) tfx::cockpit::draw_hud_glass(renderer.output, cockpit_position.value());
+      if(tables.instruments().initial_hud_glass_tint && !designator_view && callback == 0x806dc) tfx::cockpit::draw_hud_glass(renderer.output, cockpit_position.value());
       if(!designator_view && (callback == 0x806dc || callback == 0x80718 || callback == 0x80758)) draw_aiming(view, callback != 0x80758);
       bool const hide_external_information{!designator_view && callback == 0x80794 && !options.flight_information};
       // Several loss/ejection viewports have no display callback at all.
