@@ -368,7 +368,6 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
   tfx::cockpit::view_camera view_motion;
   uint16_t view_pan{0};
   tfx::flight::keyboard_state keyboard;
-  unsigned int ground_target_page{0};
   vec2<int32_t> const cruise_destination_q8{[&]()->vec2<int32_t> {
     if(mission_targets.empty()) return {0, 0};
     // Native 70C40 binds once at launch to the first target's initialized SSD
@@ -1202,7 +1201,6 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
     display_selection = instrument_setup.displays;
     aiming.reset_tracking();
     player_damage.systems = instrument_setup.systems;
-    ground_target_page = 0;
     fuel_display = instrument_setup.fuel;
     defences = initial_defences;
     armament.pylons = initial_stores;
@@ -1941,7 +1939,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
         .height_bounds{vec2<int32_t>{movement_height_bounds}},
       };
       if(ground_designation) camera_state.tracked_position_q8.emplace(vec3<int32_t>{designated_point});
-      if(!mission_setup.targets.empty()) camera_state.ground_target = vec3<int32_t>{mission_setup.targets[ground_target_page].position};
+      if(!mission_setup.targets.empty()) camera_state.ground_target = vec3<int32_t>{mission_setup.targets[static_cast<unsigned int>(mission_progress.target_cursor)].position};
       scenes_frame->draw(renderer, side, page, display.offset, camera_state, [&](tfx::cockpit::scene_camera_request const &request){
         if(request.minimum.y >= tfx::render::screen_height) return vec2<int16_t>{0, 0};
         auto camera{request.view()};
@@ -2116,7 +2114,7 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
       if(auto const centre{projection.integer(aim)}) state.cannon_sight.emplace(tfx::cockpit::cannon_sight_cue{vec2<int16_t>{*centre}, cannon_solution->range});
     }
     if(!mission_setup.targets.empty()) {
-      auto const &target{mission_setup.targets[ground_target_page].position};
+      auto const &target{mission_setup.targets[static_cast<unsigned int>(mission_progress.target_cursor)].position};
       auto const point{projection.integer({target.x, 0, target.z})};
       state.ground_target.emplace(tfx::cockpit::ground_target_cue{
         .position{target.x, 0, target.z},
@@ -3012,10 +3010,16 @@ flight_result fly_mission(resources::archive const &game, resources::executable_
           display_selection.cycle_right(player.aircraft, weapon ? weapon->category : tables.weapons[0].category);
         }
         if(pressed(GLFW_KEY_R)) display_selection.cycle_range();
-        if(pressed(GLFW_KEY_N)) {
-          if(down(GLFW_KEY_LEFT_SHIFT) || down(GLFW_KEY_RIGHT_SHIFT)) {
-            if(!player.collision && !player_disabled) night_vision = !night_vision;
-          } else if(!mission_setup.targets.empty()) ground_target_page = (ground_target_page + 1) % static_cast<unsigned int>(mission_setup.targets.size());
+        if(pressed(GLFW_KEY_N) && !player.collision && !player_disabled) {
+          bool const shift{down(GLFW_KEY_LEFT_SHIFT) || down(GLFW_KEY_RIGHT_SHIFT)};
+          if(down(GLFW_KEY_LEFT_CONTROL) || down(GLFW_KEY_RIGHT_CONTROL)) {
+            using tfx::flight::player_route_action;
+            tfx::flight::select_player_waypoint(physical_player.autopilot.navigation.route_index, player_route.size(),
+              shift ? player_route_action::previous : player_route_action::next);
+          }
+          // The DOS N handler (0x8500c) also runs this branch when Ctrl is held.
+          if(shift) night_vision = !night_vision;
+          else mission_progress.advance_target_cursor();
         }
         bool const designate_key{pressed(GLFW_KEY_Z)};
         bool const direct_designator_key{pressed(GLFW_KEY_WORLD_1)};
